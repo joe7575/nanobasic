@@ -145,6 +145,9 @@ static type_t compile_expression(type_t type);
 static type_t compile_and_expr(void);
 static type_t compile_not_expr(void);
 static type_t compile_comp_expr(void);
+static type_t compile_bin_and_expr(void);
+static type_t compile_bin_or_expr(void);
+static type_t compile_bin_xor_expr(void);
 static type_t compile_add_expr(void);
 static type_t compile_term(void);
 static type_t compile_neg_factor(void);
@@ -1364,11 +1367,11 @@ static type_t compile_not_expr(void) {
 }
 
 static type_t compile_comp_expr(void) {
-    type_t type1 = compile_add_expr();
+    type_t type1 = compile_bin_or_expr();
     uint8_t op = lookahead();
     while(op == EQ || op == NQ || op == LE || op == LQ || op == GR || op == GQ) {
         match(op);
-        type_t type2 = compile_add_expr();
+        type_t type2 = compile_bin_or_expr();
         if(type1 != type2) {
             error("type mismatch", pCi->a_buff);
         }
@@ -1401,6 +1404,52 @@ static type_t compile_comp_expr(void) {
     }
     return type1;
 }
+
+static type_t compile_bin_or_expr(void) {
+    type_t type1 = compile_bin_xor_expr();
+    uint8_t op = lookahead();
+    while(op == '|') {
+        match(op);
+        type_t type2 = compile_bin_xor_expr();
+        if(type1 != e_NUM || type2 != e_NUM) {
+            error("type mismatch", pCi->a_buff);
+        }
+        pCi->p_code[pCi->pc++] = k_BOR_N1;
+        op = lookahead();
+    }
+    return type1;
+}
+
+static type_t compile_bin_xor_expr(void) {
+    type_t type1 = compile_bin_and_expr();
+    uint8_t op = lookahead();
+    while(op == '^') {
+        match(op);
+        type_t type2 = compile_bin_and_expr();
+        if(type1 != e_NUM || type2 != e_NUM) {
+            error("type mismatch", pCi->a_buff);
+        }
+        pCi->p_code[pCi->pc++] = k_BXOR_N1;
+        op = lookahead();
+    }
+    return type1;
+}
+
+static type_t compile_bin_and_expr(void) {
+    type_t type1 = compile_add_expr();
+    uint8_t op = lookahead();
+    while(op == '&') {
+        match(op);
+        type_t type2 = compile_add_expr();
+        if(type1 != e_NUM || type2 != e_NUM) {
+            error("type mismatch", pCi->a_buff);
+        }
+        pCi->p_code[pCi->pc++] = k_BAND_N1;
+        op = lookahead();
+    }
+    return type1;
+}
+
 
 static type_t compile_add_expr(void) {
     type_t type1 = compile_term();

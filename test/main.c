@@ -97,7 +97,7 @@ int main(int argc, char* argv[]) {
 #elif !defined(cfg_STRING_SUPPORT)
     FILE *fp = fopen("../examples/heron.bas", "r");
 #else
-    //FILE *fp = fopen("../examples/temp.bas", "r");
+    //FILE *fp = fopen("../examples/math.bas", "r");
     FILE *fp = fopen(argv[1], "r");
 #endif
     if(fp == NULL) {
@@ -121,9 +121,9 @@ int main(int argc, char* argv[]) {
     uint16_t error = 0;
 #endif
 
-    nb_output_symbol_table(instance);
+    //nb_output_symbol_table(instance);
     nb_print("\nNanoBasic Interpreter V%s\n", SVERSION);
-    nb_dump_code(instance);
+    //nb_dump_code(instance);
 
     while(res >= NB_BUSY) {
         cycles = 5000;

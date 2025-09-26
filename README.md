@@ -80,6 +80,9 @@ The software is licensed under the MIT license.
 
 ### History
 
+**2025-09-26 V1.0.4**
+- Add '|', '&', and '^' operators
+
 **2025-03-11 V1.0.3**
 - Add ELSEIF statement
 

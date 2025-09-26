@@ -375,6 +375,21 @@ uint16_t nb_run(void *pv_vm, uint16_t *p_cycles) {
             TOP() = -TOP();
             vm->pc += 1;
             break;
+        case k_BAND_N1:
+            tmp2 = POP();
+            TOP() = TOP() & tmp2;
+            vm->pc += 1;
+            break;
+        case k_BOR_N1:
+            tmp2 = POP();
+            TOP() = TOP() | tmp2;
+            vm->pc += 1;
+            break;
+        case k_BXOR_N1:
+            tmp2 = POP();
+            TOP() = TOP() ^ tmp2;
+            vm->pc += 1;
+            break;
         case k_EQUAL_N1:
             tmp2 = POP();
             TOP() = TOP() == tmp2;
