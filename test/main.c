@@ -29,6 +29,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 #include <stdarg.h>
 #include "nb.h"
 #include "nb_int.h"
+#include "nb_kvstore.h"
+
+// KV-Store instances (max 4 stores supported)
+#define MAX_KVS_STORES 4
+// Memory: 8 bytes header + 256 entries * 8 bytes each = 2056 bytes per store
+#define KVS_MEM_SIZE 2056
+static kvs_store_t *kvs_stores[MAX_KVS_STORES] = {NULL};
+static uint8_t kvs_memory[MAX_KVS_STORES][KVS_MEM_SIZE];
 
 /* msleep(): Sleep for the requested number of milliseconds. */
 int msleep(uint32_t msec)
@@ -84,6 +92,9 @@ int main(int argc, char* argv[]) {
     assert(nb_define_external_function("input$", 1, (uint8_t[]){NB_STR}, NB_STR) == NB_XFUNC + 6);
     assert(nb_define_external_function("cmd", 3, (uint8_t[]){NB_NUM, NB_ANY, NB_ANY}, NB_NUM) == NB_XFUNC + 7);
     assert(nb_define_external_function("sgn", 1, (uint8_t[]){NB_NUM}, NB_NUM) == NB_XFUNC + 8);
+    assert(nb_define_external_function("kvs_create", 2, (uint8_t[]){NB_NUM, NB_NUM}, NB_NUM) == NB_XFUNC + 9);
+    assert(nb_define_external_function("kvs_set", 3, (uint8_t[]){NB_NUM, NB_NUM, NB_NUM}, NB_NONE) == NB_XFUNC + 10);
+    assert(nb_define_external_function("kvs_get", 2, (uint8_t[]){NB_NUM, NB_NUM}, NB_NUM) == NB_XFUNC + 11);
 #endif
 
     void *instance = nb_create();
@@ -236,6 +247,38 @@ int main(int argc, char* argv[]) {
                 // sgn
                 int32_t val = nb_pop_num(instance);
                 nb_push_num(instance, (val > 0) - (val < 0));
+            } else if(res == NB_XFUNC + 9) {
+                // kvs_create(num_elem, default_val) -> store_id
+                int32_t default_val = nb_pop_num(instance);
+                int32_t num_elem = nb_pop_num(instance);
+                int32_t store_id = -1;
+                for (int i = 0; i < MAX_KVS_STORES; i++) {
+                    if (kvs_stores[i] == NULL) {
+                        if (num_elem > 256) num_elem = 256;
+                        if (num_elem < 1) num_elem = 1;
+                        kvs_stores[i] = kvs_create(kvs_memory[i], (uint16_t)num_elem, default_val);
+                        store_id = i;
+                        break;
+                    }
+                }
+                nb_push_num(instance, store_id);
+            } else if(res == NB_XFUNC + 10) {
+                // kvs_set(store_id, key, value)
+                int32_t value = nb_pop_num(instance);
+                int32_t key = nb_pop_num(instance);
+                int32_t store_id = nb_pop_num(instance);
+                if (store_id >= 0 && store_id < MAX_KVS_STORES && kvs_stores[store_id] != NULL) {
+                    kvs_set(kvs_stores[store_id], key, value);
+                }
+            } else if(res == NB_XFUNC + 11) {
+                // kvs_get(store_id, key) -> value
+                int32_t key = nb_pop_num(instance);
+                int32_t store_id = nb_pop_num(instance);
+                int32_t value = 0;
+                if (store_id >= 0 && store_id < MAX_KVS_STORES && kvs_stores[store_id] != NULL) {
+                    value = kvs_get(kvs_stores[store_id], key);
+                }
+                nb_push_num(instance, value);
             } else if(res >= NB_XFUNC) {
                 nb_print("Unknown external function\n");
             }

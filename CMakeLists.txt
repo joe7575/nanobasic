@@ -9,9 +9,11 @@ add_executable(nanobasic
     ./src/nb_compiler.c
     ./src/nb_runtime.c
     ./src/nb_memory.c
+    ./src/nb_kvstore.c
     ./test/main.c
     ./src/nb.h
     ./src/nb_int.h
+    ./src/nb_kvstore.h
 )
 
 set(CPACK_PROJECT_NAME ${PROJECT_NAME})
