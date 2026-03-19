@@ -308,12 +308,12 @@ uint16_t nb_compile(void *pv_vm, void *fp) {
 void nb_dump_code(void *pv_vm) {
     t_VM *vm = pv_vm;
     for(uint16_t i = 0; i < vm->code_size; i++) {
-        printf("%02X ", vm->code[i]);
+        nb_print("%02X ", vm->code[i]);
         if((i % 32) == 31) {
-            printf("\n");
+            nb_print("\n");
         } 
     }
-    printf("\n");
+    nb_print("\n");
 }
 
 void nb_output_symbol_table(void *pv_vm) {
