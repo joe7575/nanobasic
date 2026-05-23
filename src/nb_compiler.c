@@ -1400,6 +1400,7 @@ static type_t compile_comp_expr(void) {
             default: error("unknown operator", pCi->a_buff); break;
             }
         }
+        type1 = e_NUM; // comparison result is always numeric (0 or 1)
         op = lookahead();
     }
     return type1;

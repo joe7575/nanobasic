@@ -80,6 +80,9 @@ The software is licensed under the MIT license.
 
 ### History
 
+**2026-05-23 V1.0.5**
+- Fix string comparison in IF conditions: `compile_comp_expr()` now returns `e_NUM` after any comparison operator, so `IF s$ = "y" THEN ...` works correctly
+
 **2025-09-26 V1.0.4**
 - Add '|', '&', and '^' operators
 
