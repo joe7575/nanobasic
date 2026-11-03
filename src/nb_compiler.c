@@ -157,6 +157,11 @@ static type_t compile_factor(void);
 ** API functions
 *************************************************************************************************/
 void nb_init(void) {
+    // A second nb_init() (configuration replayed without restart) must start from scratch.
+    NumXFuncs = 0;
+    CurrVarIdx = 0;
+    StartOfVars = 0;
+    memset(a_Symbol, 0, sizeof(a_Symbol));
     // Add keywords
     sym_add("let", 0, LET);
     sym_add("dim", 0, DIM);
@@ -601,7 +606,6 @@ static void compile_for(void) {
     uint8_t tok;
     uint16_t idx;
 
-    pCi->p_code[pCi->pc++] = k_FOR_N1;
     // FOR ID
     match(ID);
     idx = pCi->sym_idx;
@@ -619,6 +623,10 @@ static void compile_for(void) {
         pCi->p_code[pCi->pc++] = k_PUSH_NUM_N2;
         pCi->p_code[pCi->pc++] = 1;
     }
+    uint16_t for_pos = pCi->pc;
+    pCi->p_code[pCi->pc++] = k_FOR_N4;
+    pCi->pc += 2;  // address after NEXT, patched below
+    pCi->p_code[pCi->pc++] = a_Symbol[idx].value;
 
     pc = pCi->pc;
     compile_block();
@@ -636,6 +644,7 @@ static void compile_for(void) {
     pCi->p_code[pCi->pc++] = pc & 0xFF;
     pCi->p_code[pCi->pc++] = (pc >> 8) & 0xFF;
     pCi->p_code[pCi->pc++] = a_Symbol[idx].value;
+    ACS16(pCi->p_code[for_pos + 1]) = pCi->pc;
 }
 
 /*

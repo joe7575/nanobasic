@@ -80,6 +80,14 @@ The software is licensed under the MIT license.
 
 ### History
 
+**2026-11-03 V1.0.6**
+- FOR loops as in Microsoft BASIC: an empty range skips the loop (`FOR i = 5 TO 1`)
+- Fix: `RETURN` inside a FOR loop of a subroutine took the loop's step value as return address
+- Fix: a FOR loop left with `GOTO` stayed open ("too many nested 'for' loops"); a new `FOR` with the same variable or the `NEXT` of an outer loop now discards it
+- Fix: FOR loops with a negative range ended after the first pass (unsigned compare in `NEXT`)
+- Fix: `FREE` fell through into `RND`
+- Fix: a second `nb_init()` did not reset the compiler state
+
 **2026-05-23 V1.0.5**
 - Fix string comparison in IF conditions: `compile_comp_expr()` now returns `e_NUM` after any comparison operator, so `IF s$ = "y" THEN ...` works correctly
 

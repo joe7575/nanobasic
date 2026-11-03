@@ -23,7 +23,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 #include <stdbool.h>
 #include "nb_cfg.h"
 
-#define SVERSION "1.0.4"
+#define SVERSION "1.0.6"
 
 /*
 ** Data types for 'nb_define_external_function()'

@@ -45,6 +45,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 #define TOP()   vm->stack[(uint16_t)(vm->sp - 1) % cfg_STACK_SIZE]
 #define PEEK(x) vm->stack[(uint16_t)(vm->sp + (x)) % cfg_STACK_SIZE]
 
+// GOSUB frame (one stack word): return address, caller's gp and loop_base
+#define GOSUB_FRAME(ret) ((int32_t)((uint16_t)(ret) | ((uint32_t)(vm->gp & 0xFF) << 16) | \
+                                    ((uint32_t)vm->loop_base << 24)))
+
 #define PPUSH(x) vm->paramstack[(uint8_t)(vm->psp++) % cfg_STACK_SIZE] = x
 #define PPOP()   vm->paramstack[(uint8_t)(--vm->psp) % cfg_STACK_SIZE]
 
@@ -65,6 +69,9 @@ void nb_reset(void *pv_vm) {
     vm->pc = 1;
     vm->sp = 0;
     vm->psp = 0;
+    vm->gp = 0;
+    vm->loop_base = 0;
+    vm->nested_loop_idx = 0;
     vm->trace_on = false;
     memset(vm->variables, 0, sizeof(vm->variables));
     memset(vm->stack, 0, sizeof(vm->stack));
@@ -201,7 +208,9 @@ uint8_t nb_stack_depth(void *pv_vm) {
 
 void nb_set_pc(void * pv_vm, uint16_t addr) {
     t_VM *vm = pv_vm;
-    PUSH(vm->pc);
+    PUSH(GOSUB_FRAME(vm->pc));
+    vm->gp = vm->sp;
+    vm->loop_base = vm->nested_loop_idx;
     vm->pc = addr;
 }
 
@@ -456,7 +465,9 @@ uint16_t nb_run(void *pv_vm, uint16_t *p_cycles) {
             break;
         case k_GOSUB_N3:
             if(sp < cfg_STACK_SIZE) {
-                PUSH(pc + 3);
+                PUSH(GOSUB_FRAME(pc + 3));
+                vm->gp = sp;
+                vm->loop_base = vm->nested_loop_idx;
                 pc = ACS16(code[pc + 1]);
             } else {
                 nb_print("Error: Call stack overflow\n");
@@ -464,32 +475,73 @@ uint16_t nb_run(void *pv_vm, uint16_t *p_cycles) {
             }
             break;
         case k_RETURN_N1:
-            pc = (uint16_t)POP();
-            break;
         case k_RETI_N1:
-            pc = (uint16_t)POP();
-            RETURN_VM(NB_RETI);
-        case k_FOR_N1:
-            if(++vm->nested_loop_idx > cfg_MAX_FOR_LOOPS) {
+            val = code[pc];
+            // Drop the values of FOR loops left by RETURN or GOTO in the subroutine
+            sp = vm->gp;
+            vm->nested_loop_idx = vm->loop_base;
+            tmp1 = POP();
+            pc = (uint16_t)tmp1;
+            vm->gp = ((uint32_t)tmp1 >> 16) & 0xFF;
+            vm->loop_base = ((uint32_t)tmp1 >> 24) & 0xFF;
+            if(val == k_RETI_N1) {
+                RETURN_VM(NB_RETI);
+            }
+            break;
+        case k_FOR_N4:
+            // Stack: [end, step]. Like MS-BASIC, an empty range skips the loop.
+            var = code[pc + 3];
+            tmp2 = POP();  // step
+            tmp1 = POP();  // end
+            // A loop with the same variable left by GOTO is still open: drop it and its inner loops
+            for(idx = vm->nested_loop_idx; idx > vm->loop_base; idx--) {
+                if(vm->for_var[idx - 1] == var) {
+                    sp = vm->for_sp[idx - 1];
+                    vm->nested_loop_idx = (uint8_t)(idx - 1);
+                    break;
+                }
+            }
+            if((tmp2 > 0 && (int32_t)vm->variables[var] > tmp1) ||
+               (tmp2 < 0 && (int32_t)vm->variables[var] < tmp1)) {
+                pc = ACS16(code[pc + 1]);
+                break;
+            }
+            if(vm->nested_loop_idx >= cfg_MAX_FOR_LOOPS) {
                 nb_print("Error: too many nested 'for' loops");
                 RETURN_VM(NB_ERROR);
             }
-            pc += 1;
+            vm->for_var[vm->nested_loop_idx] = var;
+            vm->for_sp[vm->nested_loop_idx] = sp;
+            vm->nested_loop_idx++;
+            PUSH(tmp1);
+            PUSH(tmp2);
+            pc += 4;
             break;
         case k_NEXT_N4:
             // ID = ID + stack[-1]
             // IF ID <= stack[-2] GOTO start
             tmp1 = ACS16(code[pc + 1]);
             var = code[pc + 3];
+            // Inner loops left by GOTO lie above this loop's values: drop them
+            for(idx = vm->nested_loop_idx; idx > vm->loop_base; idx--) {
+                if(vm->for_var[idx - 1] == var) {
+                    if(idx != vm->nested_loop_idx) {
+                        sp = vm->for_sp[idx - 1] + 2;
+                        vm->nested_loop_idx = (uint8_t)idx;
+                    }
+                    break;
+                }
+            }
             tmp2 = TOP(); // step value
             vm->variables[var] = vm->variables[var] + tmp2;
+            // Signed compare: negative loop values must not be treated as large unsigned numbers
             if(tmp2 < 0) {
-                if(vm->variables[var] >= PEEK(-2)) {
+                if((int32_t)vm->variables[var] >= PEEK(-2)) {
                     pc = tmp1;
                     break;
                 }
             } else {
-                if(vm->variables[var] <= PEEK(-2)) {
+                if((int32_t)vm->variables[var] <= PEEK(-2)) {
                     pc = tmp1;
                     break;
                 }
@@ -557,7 +609,9 @@ uint16_t nb_run(void *pv_vm, uint16_t *p_cycles) {
                 pc += val * 3;  // skip all addresses
             } else {
                 if(sp < cfg_STACK_SIZE) {
-                    PUSH(pc + val * 3);  // return address to the next instruction
+                    PUSH(GOSUB_FRAME(pc + val * 3));  // return address to the next instruction
+                    vm->gp = sp;
+                    vm->loop_base = vm->nested_loop_idx;
                     pc += (idx - 1) * 3;  // jump to the selected address
                 } else {
                     nb_print("Error: Call stack overflow\n");
@@ -707,6 +761,8 @@ uint16_t nb_run(void *pv_vm, uint16_t *p_cycles) {
         case k_FREE_N1:
             nb_print(" %u/%u/%u bytes free (code/data/heap)", cfg_MAX_CODE_SIZE - vm->code_size,
                 sizeof(vm->variables) - (vm->num_vars * sizeof(uint32_t)), nb_mem_get_free(vm));
+            pc += 1;
+            break;
         case k_RND_N1:
             tmp1 = POP();
             if(tmp1 == 0) {

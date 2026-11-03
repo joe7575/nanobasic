@@ -73,7 +73,7 @@ enum {
     k_GOSUB_N3,           // (16 bit programm address)
     k_RETURN_N1,          // (pop return address)
     k_RETI_N1,            // (return from interrupt)
-    k_FOR_N1,             // (check stack overflow)
+    k_FOR_N4,             // (16 bit address after NEXT), (variable) - skip empty range, open loop
     k_NEXT_N4,            // (16 bit programm address), (variable)
     k_IF_N3,              // (pop val, END address)
     k_READ_NUM_N1,        // (read const value from DATA section)
@@ -153,6 +153,10 @@ typedef struct {
     uint16_t sp;        // Stack pointer
     uint8_t  psp;       // Parameter stack pointer
     uint8_t  nested_loop_idx;
+    uint8_t  loop_base;                   // nested_loop_idx when the current subroutine was entered
+    uint16_t gp;                          // stack pointer after the current GOSUB frame
+    uint8_t  for_var[cfg_MAX_FOR_LOOPS];  // loop variable of each open FOR loop
+    uint16_t for_sp[cfg_MAX_FOR_LOOPS];   // stack pointer below its end/step values
     int32_t  stack[cfg_STACK_SIZE];
     int32_t  paramstack[cfg_PARAMSTACK_SIZE];
     uint32_t variables[cfg_NUM_VARS];
